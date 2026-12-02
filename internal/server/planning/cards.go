@@ -18,7 +18,7 @@ type Card struct {
 // until the agent confirms it stopped. The ledger, the board, the cards and
 // the quota room all charge the same instances.
 func holdsClaim(in *store.Instance) bool {
-	return in.State != proto.InstStopped && (in.State != proto.InstFailed || in.Phase == proto.PhaseSleep)
+	return in.NVLinkCards != "" || (in.State != proto.InstStopped && (in.State != proto.InstFailed || in.Phase == proto.PhaseSleep))
 }
 
 // InstanceCards are the cards the instances hold a claim on, awake or asleep:
