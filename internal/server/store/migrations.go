@@ -1419,6 +1419,7 @@ var migrations = []migration{
 	{Version: 290, Name: "image_vllm_omni", Apply: migrateImageVLLMOmni},
 	{Version: 300, Name: "pushed_state_count_limits", Apply: createCountLimitTable},
 	{Version: 301, Name: "instance_replaces", Apply: addInstanceReplaces},
+	{Version: 302, Name: "image_dgpu_memory_quota", Apply: migrateImageDGPUMemoryQuota},
 }
 
 // modelFileNetworkColumns are the columns migrations 76 and 77 added to
