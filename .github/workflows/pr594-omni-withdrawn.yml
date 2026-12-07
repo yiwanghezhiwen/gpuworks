@@ -1,0 +1,36 @@
+name: PR 594 withdrawn Omni regression
+on:
+  push:
+    branches: [codex/pr594-omni-withdrawn-v2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Verify the new test catches the old behavior
+        run: |
+          fix=internal/server/store/image_references.go
+          trap 'git restore -- "$fix"' EXIT
+          git show HEAD~2:"$fix" > "$fix"
+          if go test -count=1 -tags tenantguard ./internal/server/imagecatalog -run '^TestCatalogSyncWithdrawsOmniEvidenceFromRetainedImage$' > /tmp/pr594-red.log 2>&1; then
+            cat /tmp/pr594-red.log
+            exit 1
+          fi
+          grep -F 'retained image still has withdrawn Omni evidence' /tmp/pr594-red.log || (cat /tmp/pr594-red.log; exit 1)
+      - name: Verify image catalog and deployment evaluation
+        run: |
+          mkdir -p internal/server/webui/dist
+          printf '<html></html>\n' > internal/server/webui/dist/index.html
+          go test -count=1 -tags tenantguard -timeout 5m ./internal/server/imagecatalog/...
+          go test -count=1 -tags tenantguard -timeout 5m ./internal/server/store ./internal/server/deployment ./internal/server/api -run 'Omni|ImageReference|ReconcileMissingOfficial|UploadManifest|SyncManifest'
+          python3 -B docs-site/check_translations.py
