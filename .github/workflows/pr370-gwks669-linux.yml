@@ -1,0 +1,52 @@
+name: PR 594 withdrawn Omni regression
+on:
+  push:
+    branches: [codex/pr594-omni-withdrawn-check]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Verify the new test catches the old behavior
+        run: |
+          fix=internal/server/store/image_references.go
+          trap 'git restore -- "$fix"' EXIT
+          git show HEAD~2:"$fix" > "$fix"
+          if go test -count=1 -tags tenantguard ./internal/server/imagecatalog -run '^TestCatalogSyncWithdrawsOmniEvidenceFromRetainedImage("`r`n","`n"), [System.Text.UTF8Encoding]::new($false))
+$env:GIT_INDEX_FILE=$worktreeIndex
+git read-tree HEAD
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$workflowHash=git hash-object -w -- $workflowPath
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+git update-index --add --cacheinfo "100644,$workflowHash,.github/workflows/pr370-gwks669-linux.yml"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$ciTree=git write-tree
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$ciCommit=git -c user.name=yiwanghezhiwen -c user.email=298222464+yiwanghezhiwen@users.noreply.github.com commit-tree $ciTree -p HEAD -m 'ci: check PR 594 withdrawn Omni evidence'
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$env:GIT_TERMINAL_PROMPT='0'
+$env:GCM_INTERACTIVE='never'
+git push github-fork "${ciCommit}:refs/heads/codex/pr594-omni-withdrawn-check"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$ciCommit > /tmp/pr594-red.log 2>&1; then
+            cat /tmp/pr594-red.log
+            exit 1
+          fi
+          grep -F 'retained image still has withdrawn Omni evidence' /tmp/pr594-red.log
+      - name: Verify image catalog and deployment evaluation
+        run: |
+          mkdir -p internal/server/webui/dist
+          printf '<html></html>\n' > internal/server/webui/dist/index.html
+          go test -count=1 -tags tenantguard -timeout 5m ./internal/server/imagecatalog/...
+          go test -count=1 -tags tenantguard -timeout 5m ./internal/server/store ./internal/server/deployment ./internal/server/api -run 'Omni|ImageReference|ReconcileMissingOfficial|UploadManifest|SyncManifest'
+          python3 -B docs-site/check_translations.py
