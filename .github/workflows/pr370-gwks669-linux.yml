@@ -1,0 +1,42 @@
+name: PR 370 Omni replication check
+on:
+  push:
+    branches: [codex/pr370-gwks669-final-dec07]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Generate image catalog and translated API docs
+        run: |
+          mkdir -p internal/server/webui/dist
+          printf '<html></html>\n' > internal/server/webui/dist/index.html
+          make image-manifest IMAGE_MANIFEST_DATE=2026-12-07
+          make api-docs
+          python3 -B docs-site/check_translations.py
+          git diff --exit-code -- internal/server/imagecatalog/catalog-seed.json docs/reference/api.md docs-en/reference/api.md internal/server/aihelper/apidocs_gen.go
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: generated-pr370
+          path: |
+            internal/server/imagecatalog/catalog-seed.json
+            internal/server/aihelper/apidocs_gen.go
+            docs/reference/api.md
+            docs-en/reference/api.md
+      - name: Check image catalog, migration, and deployment evaluation
+        run: |
+          go test -count=1 -tags tenantguard -timeout 8m -v \
+            ./internal/server/store ./internal/server/imagecatalog/... \
+            ./internal/server/deploy ./internal/server/deployment \
+            ./cmd/gpuworks-dist ./cmd/gpuworks-image-manifest
+          go test -count=1 -tags tenantguard -timeout 5m -v ./internal/server/api \
+            -run 'Omni|LegacyProjection|ImageManifest|ResolveImageRef|UploadManifest|SyncManifest'
