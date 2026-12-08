@@ -1,0 +1,22 @@
+name: PR 594 migration 290 check
+on:
+  push:
+    branches: [codex/pr594-migration-290]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Check migration uniqueness, rollback and catalog reads
+        run: |
+          go test -count=1 -tags tenantguard -timeout 5m -v \
+            ./internal/server/store ./internal/server/imagecatalog \
+            -run 'MigrationsHaveUniqueVersions|ImageVLLMOmniMigration|CatalogSync.*Omni'
