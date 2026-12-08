@@ -1,0 +1,42 @@
+name: PR 594 migration rebase regression
+on:
+  push:
+    branches: [codex/pr594-rebase-dec08]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Check migration uniqueness and deployment tenant boundaries
+        run: |
+          mkdir -p internal/server/webui/dist
+          printf '<html></html>\n' > internal/server/webui/dist/index.html
+          go test -count=1 -tags tenantguard -timeout 6m -v \
+            ./internal/server/store ./internal/server/imagecatalog/... ./internal/server/deploy \
+            ./internal/server/deployment ./internal/server/api ./internal/server/distribution \
+            ./cmd/gpuworks-dist ./cmd/gpuworks-image-manifest \
+            -run 'Omni|MigrationsHaveUniqueVersions|DeploymentTenants|DeploymentLaunchConfigChangedAt|ReconcileMissingOfficial|ImageReference|LegacyProjection|ImageManifest'
+      - name: Validate generated API docs and catalog
+        run: |
+          make api-docs
+          seed_date=$(python3 -c 'import json; print(json.load(open("internal/server/imagecatalog/catalog-seed.json"))["catalog_version"].split(".")[0])')
+          make image-manifest IMAGE_MANIFEST_DATE="$seed_date"
+          git diff --exit-code -- docs/reference/api.md docs-en/reference/api.md internal/server/aihelper/apidocs_gen.go internal/server/imagecatalog/catalog-seed.json
+          python3 -B docs-site/check_translations.py
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: pr594-generated
+          path: |
+            docs/reference/api.md
+            docs-en/reference/api.md
+            internal/server/aihelper/apidocs_gen.go
+            internal/server/imagecatalog/catalog-seed.json
