@@ -1,0 +1,42 @@
+name: PR 359 post-Omni rebase verification
+on:
+  push:
+    branches: ['codex/pr359-dec09-*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Generate merged catalog and API docs
+        run: |
+          mkdir -p internal/server/webui/dist
+          printf '<html></html>\n' > internal/server/webui/dist/index.html
+          make image-manifest IMAGE_MANIFEST_DATE=2026-12-09
+          make api-docs
+          python3 -B docs-site/check_translations.py
+          git diff --exit-code -- docs/reference/api.md docs-en/reference/api.md internal/server/aihelper/apidocs_gen.go internal/server/imagecatalog/catalog-seed.json
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: pr359-generated
+          path: |
+            docs/reference/api.md
+            docs-en/reference/api.md
+            internal/server/aihelper/apidocs_gen.go
+            internal/server/imagecatalog/catalog-seed.json
+      - name: Check dGPU, tenantguard, Omni and catalog compatibility
+        run: |
+          go test -count=1 -tags tenantguard -timeout 7m -v \
+            ./internal/server/store ./internal/server/imagecatalog/... ./internal/server/distribution \
+            ./internal/server/deploy ./internal/server/deployment ./internal/server/controller \
+            ./internal/server/api ./internal/server/planning ./internal/server/scheduler \
+            ./cmd/gpuworks-dist ./cmd/gpuworks-image-manifest \
+            -run 'DGPU|Omni|MigrationsHaveUniqueVersions|LegacyProjection|ImageManifest|UploadManifest|SyncManifest|ImageCatalog|AssembleWritesASignedTree|ChannelUsesSelectionAwareCatalog'
