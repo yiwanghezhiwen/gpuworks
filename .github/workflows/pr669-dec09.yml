@@ -1,0 +1,22 @@
+name: PR 669 Wan2.2 Ascend review verification
+on:
+  push:
+    branches: ['codex/pr669-dec09-*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Verify Wan2.2 placement and public runner catalog contracts
+        run: |
+          go test ./internal/server/inferencecatalog/seed -count=1 -v -timeout 12m \
+            -run 'TestWan22AscendOffloadPlacement|TestBuiltinTemplateRunnerImagesFollowTheTagGrammar|TestBuiltinTemplateImagesArePubliclyPullable|TestBuiltinAscendSpecsRunReviewedImages|TestEvery910CClaimingBuiltInTemplateSelectsAnA3Image|TestBuiltinTemplateRunnerImageSources|TestBuiltinTemplateRunnerImagesPullOnlyCatalogCopies|TestEmbeddedCatalog|TestPublishedSeedMatchesServerPackage|TestEveryEmbeddedSpecHasImmutableInputsAndOfflinePreview|TestMemoryRuleSpecsAcceptAnyCardCountThatFits|TestDeclaredInputModalitiesCoverEveryConfigTower|TestBuiltInCallableSpecsAnswerUnderTheServedName'
+          go vet ./internal/server/inferencecatalog/seed
